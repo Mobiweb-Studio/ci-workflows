@@ -319,6 +319,10 @@ jobs:
           app-env: ${{ inputs.app-env }}
           app-id: ${{ needs.apk.outputs.app-id }}
           app-scheme: ${{ needs.apk.outputs.app-scheme }}
+      - name: Stop what an earlier Android job left on this runner
+        # A cancelled job can leave Maestro and its emulator running on a persistent runner, and a leftover Maestro
+        # makes every flow of this job fail on 'deviceInfo' (scripts/ci/android-leftovers.sh).
+        run: bash "$CI_WORKFLOWS_DIR/scripts/ci/android-leftovers.sh"
       - name: Enable KVM for the emulator
         # Linux only: on an Apple Silicon Mac the emulator uses macOS's own hypervisor, with no setup.
         if: ${{ runner.os == 'Linux' }}
@@ -532,6 +536,10 @@ jobs:
           app-env: ${{ inputs.app-env }}
           app-id: ${{ needs.apk.outputs.app-id }}
           app-scheme: ${{ needs.apk.outputs.app-scheme }}
+      - name: Stop what an earlier Android job left on this runner
+        # A cancelled job can leave Maestro and its emulator running on a persistent runner, and a leftover Maestro
+        # makes every flow of this job fail on 'deviceInfo' (scripts/ci/android-leftovers.sh).
+        run: bash "$CI_WORKFLOWS_DIR/scripts/ci/android-leftovers.sh"
       - name: Enable KVM for the emulator
         # Linux only: on an Apple Silicon Mac the emulator uses macOS's own hypervisor, with no setup.
         if: ${{ runner.os == 'Linux' }}
