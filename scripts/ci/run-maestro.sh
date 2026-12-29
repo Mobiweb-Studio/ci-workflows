@@ -13,7 +13,9 @@
 # to close its window. A flow starts by clearing the app's data; when the previous flow left the
 # app open, Android's clean-up of that old window killed the freshly launched app, and the flow
 # saw a blank screen. Each flow writes its screenshots and logs to `maestro-output/<flow>/`, so the
-# artifact names them by flow instead of by Maestro's timestamps.
+# artifact names them by flow instead of by Maestro's timestamps. A flow that passed keeps its screenshots and loses
+# its logs: nobody reads them, and they were most of an artifact that filled the organization's storage quota. A flow
+# that failed keeps everything.
 #
 # With MAESTRO_PLATFORM=ios it runs on the simulator in IOS_UDID, and only the flows whose config section tags
 # them `ios`: a flow written for Android (its text, its system dialogs) is opted in once it passes on iOS. With
@@ -108,6 +110,7 @@ for flow in ${flows[@]+"${flows[@]}"}; do
     continue
   fi
   output="maestro-output/$name"
+  passed=true
   if [ "$platform" = ios ]; then
     if [ "$all_flows" != true ] && ! has_tag "$flow" ios; then
       echo "Not tagged ios, skipped: $flow"
@@ -116,12 +119,17 @@ for flow in ${flows[@]+"${flows[@]}"}; do
     xcrun simctl terminate "$IOS_UDID" "$APP_ID" 2>/dev/null || true
     sleep 2
     maestro --device "$IOS_UDID" test "${flow_env[@]}" "$flow" --format junit --output "maestro-report-$name.xml" \
-      --test-output-dir "$output" || failed=1
+      --test-output-dir "$output" || passed=false
   else
     adb shell am force-stop "$APP_ID"
     sleep 3
     maestro test "${flow_env[@]}" "$flow" --format junit --output "maestro-report-$name.xml" \
-      --test-output-dir "$output" || failed=1
+      --test-output-dir "$output" || passed=false
+  fi
+  if [ "$passed" = true ]; then
+    if [ -d "$output" ]; then find "$output" -type f -name '*.log' -delete; fi
+  else
+    failed=1
   fi
   IFS=$'\037' read -r title tags <<< "$(flow_details "$flow")" || true
   printf '%s\t%s\t%s\t%s\n' "$name" "$flow" "${title:-$name}" "$tags" >> maestro-output/flows.tsv

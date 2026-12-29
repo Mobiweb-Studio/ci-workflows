@@ -1,13 +1,19 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const script = join(__dirname, "run-maestro.sh");
 
-// Stand-ins for maestro, adb and xcrun: each logs its arguments, and maestro fails for a flow named in MAESTRO_FAIL.
+// Stand-ins for maestro, adb and xcrun: each logs its arguments, maestro writes a log and a screenshot, and it fails for a flow named in MAESTRO_FAIL.
 const stub = (name: string) => `#!/bin/sh
 echo "${name} $*" >> "$CALL_LOG"
+out=""; prev=""
+for arg in "$@"; do [ "$prev" = --test-output-dir ] && out="$arg"; prev="$arg"; done
+if [ -n "$out" ]; then
+  mkdir -p "$out/run/logs" "$out/run/takeScreenshot"
+  echo log > "$out/run/logs/device-simulator.log"; echo png > "$out/run/takeScreenshot/home.png"
+fi
 case "$*" in *"$MAESTRO_FAIL"*) [ -n "$MAESTRO_FAIL" ] && [ "${name}" = maestro ] && exit 1 ;; esac
 exit 0
 `;
@@ -62,6 +68,18 @@ describe("run-maestro.sh", () => {
     expect(maestroFlows(calls)).toEqual(["one", "two"]);
     expect(calls[0]).toBe("adb shell am force-stop com.example.app");
     expect(calls.some((c) => c.startsWith("xcrun"))).toBe(false);
+  });
+
+  it.each(["android", "ios"])("on %s keeps the logs of a flow that failed and only the screenshots of one that passed", (platform) => {
+    flow("bad", "tags: [ios]\n");
+    flow("good", "tags: [ios]\n");
+    const { status } = run({ MAESTRO_FAIL: "flows/bad.yml", MAESTRO_PLATFORM: platform, IOS_UDID: "UDID" });
+    const kept = (name: string, file: string) => existsSync(join(dir, "maestro-output", name, "run", file));
+    expect(status).toBe(1);
+    expect(kept("bad", "logs/device-simulator.log")).toBe(true);
+    expect(kept("bad", "takeScreenshot/home.png")).toBe(true);
+    expect(kept("good", "logs/device-simulator.log")).toBe(false);
+    expect(kept("good", "takeScreenshot/home.png")).toBe(true);
   });
 
   it("gives the flows APP_ID, and APP_SCHEME only when the app has one", () => {
