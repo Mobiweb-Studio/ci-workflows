@@ -22,6 +22,9 @@ name: device-checks
 #                     the native fingerprint matches (the native-cache workflow seeds the cache from main) and
 #                     builds one when it does not. `ios-app-link` then comments the simulator app's link on the PR,
 #                     from the `runner`, so the token that writes comments never reaches the Mac.
+#   android-retention-days
+#                     How many days GitHub keeps maestro-android's report and screenshots (the artifact `maestro-android`).
+#                     Default: 5 (15 before), for the same reason as ios-retention-days.
 #   ios-retention-days
 #                     How many days GitHub keeps maestro-ios's report and screenshots (the artifact `maestro-ios`, about
 #                     90 MB a run). Default: 3, because the uploads of a few days of PRs fill the organization's artifact
@@ -107,6 +110,9 @@ on:
       ios-runner:
         type: string
         default: ""
+      android-retention-days:
+        type: number
+        default: 5
       ios-retention-days:
         type: number
         default: 3
@@ -366,7 +372,7 @@ jobs:
             maestro-report-*.xml
             maestro-output
           if-no-files-found: warn
-          retention-days: 15
+          retention-days: ${{ inputs.android-retention-days }}
           # A re-run of this job in the same workflow run replaces the artifact of the earlier attempt.
           overwrite: true
 

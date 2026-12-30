@@ -18,6 +18,8 @@ name: android-regression
 #                     (1080x2400, 420 dpi). Empty gives Android's default 320x640 screen at 160 dpi, the size of EAS's
 #                     Android emulator: a project whose client runs the flows there passes "" (in its regression, or
 #                     in a check before it hands a release over), so the flows are written for the short screen.
+#   retention-days    How many days GitHub keeps the `android-regression` artifact. Default: 3 (15 before), as in
+#                     ios-regression, so the nightly reports do not fill the organization's artifact storage.
 #   maestro-version   The Maestro CLI version the flows run with. Default: 2.10.0. A project whose client runs the
 #                     flows on another version (EAS Workflows' Maestro, such as 2.6.1) passes that one, so a command
 #                     the client's version lacks fails here and not one release later in the client's repository.
@@ -48,6 +50,9 @@ on:
       android-profile:
         type: string
         default: pixel_6
+      retention-days:
+        type: number
+        default: 3
       maestro-version:
         type: string
         default: 2.10.0
@@ -143,5 +148,5 @@ jobs:
             maestro-report-*.xml
             maestro-output
           if-no-files-found: warn
-          retention-days: 15
+          retention-days: ${{ inputs.retention-days }}
           overwrite: true

@@ -182,7 +182,6 @@ describe("device-checks.yml", () => {
   );
 
   it.each([
-    ["maestro-android", "maestro-android"],
     ["qa-agent", "qa-agent"],
     ["qa-agent", "qa-report"],
   ])("%s keeps its %s upload for 15 days", (job, artifact) => {
@@ -190,6 +189,13 @@ describe("device-checks.yml", () => {
       new RegExp(`name: ${artifact}\\n[\\s\\S]*?retention-days: 15\\n`),
     );
     expect(blocks[job]).not.toMatch(/retention-days: (?!15\n)/);
+  });
+
+  it("maestro-android keeps its report for android-retention-days, 5 by default", () => {
+    expect(workflow).toMatch(/\n      android-retention-days:\n        type: number\n        default: 5\n/);
+    expect(blocks["maestro-android"]).toMatch(
+      /name: maestro-android\n[\s\S]*?retention-days: \$\{\{ inputs\.android-retention-days \}\}\n/,
+    );
   });
 
   it.each(["maestro-android", "qa-agent", "qa-report"])(
